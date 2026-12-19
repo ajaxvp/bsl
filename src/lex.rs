@@ -74,7 +74,7 @@ pub fn lex(preprocessed: String) -> Result<Vec<Token>, LexError> {
         let haystack = &preprocessed[pos..];
         let patterns = [
             (TokenType::Identifier, regex!(r"^[A-Za-z_][0-9A-Za-z_]*")),
-            (TokenType::Punctuator, regex!(r"^(:|\(|\)|\+|\-|\*|\/|\@|\|)")),
+            (TokenType::Punctuator, regex!(r"^(:|\(|\)|\+|\-|\*|\/|\@|\||\=|\$)")),
             (TokenType::IntegerLiteral, regex!(r"^[0-9a-fA-F]+")),
         ];
         let Some((ty, m)) = patterns.iter()

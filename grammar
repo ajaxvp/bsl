@@ -3,6 +3,7 @@ program:
     root-expression program?
     label program?
     alignment program?
+    constant program?
 
 byte:
     integer_literal
@@ -10,8 +11,17 @@ byte:
 alignment:
     '|' integer_literal
 
+constant:
+    identifier '=' root-expression
+
 root-expression:
-    truncator? '(' expression ')'
+    truncator? offset? '(' expression ')'
+
+truncator:
+    '@' integer_literal
+
+offset:
+    '$' identifier
 
 expression:
     additive-expression
@@ -30,9 +40,6 @@ primary-expression:
     integer_literal
     identifier
     '(' expression ')'
-
-truncator:
-    '@' integer_literal
 
 label:
     identifier ':'

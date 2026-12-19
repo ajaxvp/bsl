@@ -2,22 +2,23 @@ use std::fmt::Debug;
 
 use crate::lex::{Token, TokenType, TokenContent};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum ProgramComponent {
     Byte { value: usize },
     Alignment { av: usize, width: Option<usize> },
-    RootExpression { width: usize, expression: Expression },
-    Label { id: String }
+    RootExpression { width: usize, offset_id: Option<String>, expression: Expression },
+    Label { id: String },
+    Constant { id: String, expression: Box<ProgramComponent> },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Expression {
     Binary { operator: BinaryOperator, lhs: Box<Expression>, rhs: Box<Expression> },
     Immediate { value: usize },
     Identifier { id: String },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum BinaryOperator {
     Add,
     Subtract,
@@ -25,7 +26,7 @@ pub enum BinaryOperator {
     Divide
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Program {
     pub components: Vec<ProgramComponent>
 }
@@ -53,14 +54,18 @@ impl Parser {
             .is_some()
     }
 
-    fn on_punctuator(&self, s: &str) -> bool {
+    fn near_punctuator(&self, s: &str, i: usize) -> bool {
         self.tokens
-            .get(0)
+            .get(i)
             .filter(|t| match &t.content {
                 TokenContent::Punctuator(p) => p == s,
                 _ => false
             })
             .is_some()
+    }
+
+    fn on_punctuator(&self, s: &str) -> bool {
+        self.near_punctuator(s, 0)
     }
 
     fn take(&mut self) -> Result<Token, ParseError> {
@@ -148,7 +153,7 @@ fn parse_alignment(p: &mut Parser) -> Result<ProgramComponent, ParseError> {
 }
 
 fn can_parse_root_expression(p: &Parser) -> bool {
-    p.on_punctuator("@") || p.on_punctuator("(")
+    p.on_punctuator("@") || p.on_punctuator("(") || p.on_punctuator("$")
 }
 
 fn parse_primary_expression(p: &mut Parser) -> Result<Expression, ParseError> {
@@ -207,15 +212,22 @@ fn parse_root_expression(p: &mut Parser) -> Result<ProgramComponent, ParseError>
     } else {
         8_usize
     };
+    let offset_id = if p.on_punctuator("$") {
+        _ = p.take()?;
+        Some(p.take_identifier()?)
+    } else {
+        None
+    };
     _ = p.consume_punctuator("(");
     let expression = parse_expression(p)?;
     _ = p.consume_punctuator(")");
-    Ok(ProgramComponent::RootExpression { width, expression })
+    Ok(ProgramComponent::RootExpression { width, offset_id, expression })
 }
 
 fn can_parse_label(p: &Parser) -> bool {
-    p.on_identifier()
+    p.on_identifier() && p.near_punctuator(":", 1)
 }
+
 
 fn parse_label(p: &mut Parser) -> Result<ProgramComponent, ParseError> {
     let id = p.take_identifier()?;
@@ -223,11 +235,23 @@ fn parse_label(p: &mut Parser) -> Result<ProgramComponent, ParseError> {
     Ok(ProgramComponent::Label { id })
 }
 
+fn can_parse_constant(p: &Parser) -> bool {
+    p.on_identifier() && p.near_punctuator("=", 1)
+}
+
+fn parse_constant(p: &mut Parser) -> Result<ProgramComponent, ParseError> {
+    let id = p.take_identifier()?;
+    _ = p.consume_punctuator("=")?;
+    let expression = Box::new(parse_root_expression(p)?);
+    Ok(ProgramComponent::Constant { id, expression })
+}
+
 fn can_parse_program_component(p: &Parser) -> bool {
     can_parse_byte(p) ||
         can_parse_alignment(p) ||
         can_parse_root_expression(p) ||
-        can_parse_label(p)
+        can_parse_label(p) ||
+        can_parse_constant(p)
 }
 
 fn parse_program_component(p: &mut Parser) -> Result<ProgramComponent, ParseError> {
@@ -239,6 +263,8 @@ fn parse_program_component(p: &mut Parser) -> Result<ProgramComponent, ParseErro
         Ok(parse_root_expression(p)?)
     } else if can_parse_label(p) {
         Ok(parse_label(p)?)
+    } else if can_parse_constant(p) {
+        Ok(parse_constant(p)?)
     } else {
         panic!("unexpected program component encountered")
     }

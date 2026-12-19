@@ -59,10 +59,9 @@ fn main() {
             return;
         }
     };
-    let program = program;
     // eprintln!("{:?}", program);
     // eprintln!("{:?}", analysis);
-    let bytes = match reduce::reduce(program, analysis) {
+    let bytes = match reduce::reduce(&program, analysis) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("error: {}", e.message());

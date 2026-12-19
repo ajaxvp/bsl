@@ -4,12 +4,14 @@ use std::collections::HashMap;
 
 #[derive(Debug)]
 pub enum SymbolType {
-    Label
+    Label,
+    Constant
 }
 
 #[derive(Debug)]
 pub enum SymbolData {
-    Label(usize)
+    Label(usize),
+    Constant(ProgramComponent)
 }
 
 #[derive(Debug)]
@@ -53,7 +55,14 @@ fn identify_symbols_and_alignments(p: &mut Program) -> HashMap<String, Symbol> {
                 let w = (*av - pos).rem_euclid(*av);
                 *width = Some(w);
                 pos += w;
-            }
+            },
+            ProgramComponent::Constant { id, expression } => {
+                symbols.insert(id.clone(), Symbol {
+                    ty: SymbolType::Constant,
+                    name: id.clone(),
+                    data: SymbolData::Constant(*expression.clone())
+                });
+            },
         }
     }
     symbols
